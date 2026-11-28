@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ATS Matcher | فاحص توافق السيرة الذاتية</title>
+<meta name="color-scheme" content="light dark">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+:root{--bg:#EDF1F0;--surface:#fff;--ink:#0F1F2E;--mute:#5A6B78;--line:#D5DDDB;--brand:#0E6B5C;--on-brand:#fff;--good:#1E8E4E;--mid:#B87A00;--bad:#C8382F;--goodbg:#E1F2E8;--midbg:#FAF0D2;--badbg:#FBE7E4;--field:#F7FAF9;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1418;--surface:#13222A;--ink:#E6EEF0;--mute:#93A6AF;--line:#25383F;--brand:#3CC2A8;--on-brand:#06201A;--good:#4CCB84;--mid:#E8B547;--bad:#F2786F;--goodbg:#143325;--midbg:#3A2F10;--badbg:#3C1A18;--field:#0F1C23}}
+:root[data-theme="dark"]{--bg:#0B1418;--surface:#13222A;--ink:#E6EEF0;--mute:#93A6AF;--line:#25383F;--brand:#3CC2A8;--on-brand:#06201A;--good:#4CCB84;--mid:#E8B547;--bad:#F2786F;--goodbg:#143325;--midbg:#3A2F10;--badbg:#3C1A18;--field:#0F1C23}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.7}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.field{width:100%;min-height:260px;resize:vertical;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px;font:inherit;font-size:.95rem}
+.field:focus,button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.mute{color:var(--mute)}
+.btn{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:.55rem 1rem}
+.btn:hover{border-color:var(--brand)}
+.scan{position:relative;overflow:hidden;background:var(--brand);color:var(--on-brand);border:0;font-weight:700;font-size:1.05rem;padding:.9rem 1.8rem;border-radius:12px;cursor:pointer;font-family:inherit;animation:pulse 2.6s ease-in-out infinite}
+.scan::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-120%);animation:sheen 2.6s ease-in-out infinite}
+.scan:disabled{opacity:.7;cursor:progress;animation:none}
+@keyframes sheen{to{transform:translateX(120%)}}
+@keyframes pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--brand) 22%,transparent)}}
+.ringwrap{position:relative;width:200px;height:200px;margin:auto;overflow:hidden;border-radius:50%}
+.ringwrap.busy::after{content:"";position:absolute;inset-inline:0;height:3px;background:var(--brand);box-shadow:0 0 14px var(--brand);animation:sweep 1s linear infinite}
+@keyframes sweep{from{top:0}to{top:100%}}
+.ring-bg{stroke:var(--line)}
+.ring-fg{transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1),stroke .3s}
+.badge{display:inline-block;padding:.2rem .7rem;border-radius:999px;font-size:.85rem;font-weight:500;margin:.2rem}
+.b-bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
+.b-good{background:var(--goodbg);color:var(--good);border:1px solid var(--good)}
+.alert{border-radius:10px;padding:.7rem .9rem;margin-bottom:.6rem;border-inline-start:5px solid}
+.a-danger{background:var(--badbg);border-color:var(--bad)}
+.a-warn{background:var(--midbg);border-color:var(--mid)}
+.a-ok{background:var(--goodbg);border-color:var(--good)}
+.hidden{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="max-w-6xl mx-auto px-4 py-8">
+  <header class="flex items-start justify-between gap-4 mb-8">
+    <div>
+      <h1 class="text-2xl md:text-4xl font-bold" data-i="title"></h1>
+      <p class="mute mt-1 max-w-xl" data-i="sub"></p>
+    </div>
+    <button id="langBtn" class="btn shrink-0" aria-label="Language">EN</button>
+  </header>
+
+  <section class="grid md:grid-cols-2 gap-4">
+    <div class="card p-4">
+      <label for="cv" class="font-bold block mb-2" data-i="cvLabel"></label>
+      <textarea id="cv" class="field" data-p="cvPh"></textarea>
+    </div>
+    <div class="card p-4">
+      <label for="jd" class="font-bold block mb-2" data-i="jdLabel"></label>
+      <textarea id="jd" class="field" data-p="jdPh"></textarea>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-3 mt-5">
+    <button id="scanBtn" class="scan" data-i="scan"></button>
+    <button id="sampleBtn" class="btn" data-i="sample"></button>
+    <button id="clearBtn" class="btn" data-i="clear"></button>
+    <span id="err" class="text-sm" style="color:var(--bad)" role="alert"></span>
+  </div>
+
+  <section id="results" class="hidden mt-8" aria-live="polite">
+    <div class="grid lg:grid-cols-[300px_1fr] gap-4">
+      <div class="card p-6 text-center">
+        <div id="ringWrap" class="ringwrap">
+          <svg viewBox="0 0 120 120" width="200" height="200" style="transform:rotate(-90deg)">
+            <circle class="ring-bg" cx="60" cy="60" r="54" fill="none" stroke-width="10"/>
+            <circle id="ringFg" class="ring-fg" cx="60" cy="60" r="54" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="339.29" stroke-dashoffset="339.29"/>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="scoreNum" class="text-5xl font-bold" dir="ltr">0%</span>
+            <span class="mute text-sm" data-i="match"></span>
+          </div>
+        </div>
+        <p id="verdict" class="font-bold mt-4"></p>
+        <p id="stats" class="mute text-sm mt-1"></p>
+      </div>
+      <div class="grid gap-4">
+        <div class="card p-5">
+          <h2 class="font-bold text-lg mb-1" data-i="missing"></h2>
+          <p class="mute text-sm mb-3" data-i="missingHint"></p>
+          <div id="missingBox"></div>
+          <details class="mt-3"><summary class="cursor-pointer mute text-sm" data-i="found"></summary><div id="foundBox" class="mt-2"></div></details>
+        </div>
+        <div class="card p-5">
+          <h2 class="font-bold text-lg mb-3" data-i="alerts"></h2>
+          <div id="alertBox"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-5 mt-4">
+      <h2 class="font-bold text-lg" data-i="magic"></h2>
+      <p class="mute text-sm mb-3" data-i="magicHint"></p>
+      <button id="copyBtn" class="scan" style="font-size:1rem;padding:.7rem 1.4rem" data-i="copy"></button>
+      <span id="copied" class="mx-3 text-sm" style="color:var(--good)"></span>
+      <textarea id="promptOut" class="field mt-3 hidden" style="min-height:200px" readonly dir="auto"></textarea>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let lang = "ar", last = null;
+
+const T = {
+ar: {
+  title:"فاحص توافق السيرة الذاتية مع الوظيفة",
+  sub:"الصق سيرتك وإعلان الوظيفة، واعرف نسبة التوافق والكلمات التي ينقصك ذكرها قبل أن يرفضك نظام ATS.",
+  cvLabel:"نص سيرتك الذاتية (Resume Text)", jdLabel:"نص إعلان الوظيفة والشروط (Job Description)",
+  cvPh:"الصق هنا نص سيرتك الذاتية...", jdPh:"الصق هنا نص إعلان الوظيفة والشروط...",
+  scan:"🔍 افحص التوافق واستخرج الكلمات الناقصة", scanning:"جارٍ الفحص...",
+  sample:"جرّب مثالاً", clear:"مسح الكل",
+  needBoth:"الصق نص السيرة الذاتية ونص إعلان الوظيفة أولاً.",
+  match:"نسبة التطابق",
+  v_good:"توافق ممتاز، سيرتك جاهزة للتقديم", v_mid:"توافق متوسط، أضف الكلمات الناقصة", v_bad:"توافق ضعيف، السيرة تحتاج إعادة صياغة",
+  stats:(a,b)=>`وُجد ${a} من أصل ${b} كلمة ومهارة مطلوبة`,
+  missing:"الكلمات المفتاحية المفقودة (Missing Keywords)",
+  missingHint:"موجودة في إعلان الوظيفة ولا تظهر في سيرتك. أضف فقط ما تملكه فعلاً.",
+  none:"لا توجد كلمات مفقودة. ممتاز!", found:"الكلمات الموجودة في سيرتك", alerts:"صائد المشاكل (ATS Formatting Alerts)",
+  magic:"✨ التحسين السحري", magicHint:"ينسخ برومبت جاهزاً للصقه في Claude: يعيد صياغة خبراتك ويدمج الكلمات الناقصة بدون اختلاق.",
+  copy:"✨ انسخ برومبت التحسين لـ Claude", copiedOk:"تم النسخ. الصقه في Claude.", copiedManual:"حدد النص أدناه وانسخه يدوياً.",
+  al_metrics0:"لا توجد أرقام أو إنجازات قابلة للقياس. أضف أرقاماً مثل: زدت المبيعات 30% أو أدرت فريقاً من 5 أشخاص.",
+  al_metrics1:n=>`وجدنا ${n} رقماً فقط. الهدف 5 أرقام على الأقل في الخبرات (نسب، أعداد، مبالغ، مدة).`,
+  al_metricsOk:n=>`جيد: ${n} رقماً وإنجازاً قابلاً للقياس.`,
+  al_pct:"لا توجد نسب مئوية (%). النسب تُبرز الأثر بوضوح.",
+  al_bullets:"لا تظهر نقاط (Bullets) منظمة. استخدم نقطة لكل إنجاز.",
+  al_weak:"عبارات ضعيفة مثل «مسؤول عن». ابدأ بفعل قوي: طوّرت، أطلقت، خفّضت.",
+  al_sec:s=>`أقسام قياسية ناقصة: ${s}. الأنظمة تبحث عنها بأسمائها.`,
+  al_email:"لم نجد بريداً إلكترونياً. أضفه في أعلى السيرة.",
+  al_fmt:"رموز قد تربك الأنظمة (جداول، أعمدة، رموز تعبيرية). استخدم نصاً بسيطاً بعمود واحد.",
+  al_short:"السيرة قصيرة جداً. أضف تفاصيل الخبرات والمهارات.", al_long:"السيرة طويلة جداً. اختصرها إلى صفحة أو صفحتين.",
+  sec_exp:"الخبرات", sec_edu:"التعليم", sec_skills:"المهارات",
+  prompt:(m,cv,jd)=>`أنت خبير توظيف وكاتب سير ذاتية متوافقة مع أنظمة ATS.
+
+مهمتك: أعد صياغة خبراتي في سيرتي الذاتية لتناسب إعلان الوظيفة أدناه.
+
+الكلمات المفتاحية المفقودة من سيرتي:
+${m.length?m.join("، "):"(لا توجد)"}
+
+القواعد الصارمة:
+1. لا تختلق أي خبرة أو مهارة أو رقم أو شهادة. استخدم فقط ما هو مكتوب في سيرتي.
+2. ادمج كل كلمة مفقودة فقط إذا كانت تعبّر عن عمل قمت به فعلاً. أما الكلمات التي لا تدعمها خبرتي فاذكرها في قائمة منفصلة بعنوان «فجوات حقيقية» مع اقتراح لكيفية سدّها.
+3. إذا لم تتأكد هل أملك مهارة معينة، اسألني قبل أن تضيفها.
+4. ابدأ كل نقطة بفعل قوي، وأبقِ كل الأرقام الحالية، واقترح أين يمكنني إضافة أرقام حقيقية.
+5. اجعل الصياغة بسيطة ومتوافقة مع ATS: نص عادي، عناوين قياسية، بدون جداول.
+
+المطلوب: (أ) السيرة بعد التحسين، (ب) قائمة الكلمات التي دمجتها وأين، (ج) قائمة «فجوات حقيقية».
+
+--- سيرتي الذاتية ---
+${cv}
+
+--- إعلان الوظيفة ---
+${jd}`
+},
+en: {
+  title:"Resume ↔ Job Match Checker",
+  sub:"Paste your résumé and the job post to see your match score and the keywords you are missing before an ATS filters you out.",
+  cvLabel:"Your résumé text (Resume Text)", jdLabel:"Job post and requirements (Job Description)",
+  cvPh:"Paste your résumé text here...", jdPh:"Paste the job description here...",
+  scan:"🔍 Check match and extract missing keywords", scanning:"Scanning...",
+  sample:"Try a sample", clear:"Clear all",
+  needBoth:"Paste both your résumé text and the job description first.",
+  match:"Match score",
+  v_good:"Strong match, ready to apply", v_mid:"Average match, add the missing keywords", v_bad:"Weak match, the résumé needs a rewrite",
+  stats:(a,b)=>`Found ${a} of ${b} required keywords and skills`,
+  missing:"Missing Keywords",
+  missingHint:"They appear in the job post but not in your résumé. Add only what you truly have.",
+  none:"No missing keywords. Great!", found:"Keywords found in your résumé", alerts:"ATS Formatting Alerts",
+  magic:"✨ Magic improve", magicHint:"Copies a ready prompt for Claude: it rewrites your experience and works in the missing keywords without inventing anything.",
+  copy:"✨ Copy the improvement prompt for Claude", copiedOk:"Copied. Paste it into Claude.", copiedManual:"Select the text below and copy it manually.",
+  al_metrics0:"No numbers or measurable achievements found. Add figures like: grew sales 30%, led a team of 5.",
+  al_metrics1:n=>`Only ${n} figures found. Aim for 5 or more in your experience (percentages, counts, amounts, durations).`,
+  al_metricsOk:n=>`Good: ${n} figures and measurable results.`,
+  al_pct:"No percentages (%). Percentages show impact at a glance.",
+  al_bullets:"No clear bullet points. Use one bullet per achievement.",
+  al_weak:"Weak phrases like “responsible for”. Start with a strong verb: built, launched, reduced.",
+  al_sec:s=>`Missing standard sections: ${s}. ATS software looks for them by name.`,
+  al_email:"No email address found. Add it at the top.",
+  al_fmt:"Symbols that can confuse ATS (tables, columns, emoji). Use plain single-column text.",
+  al_short:"The résumé is very short. Add details on experience and skills.", al_long:"The résumé is very long. Trim it to one or two pages.",
+  sec_exp:"Experience", sec_edu:"Education", sec_skills:"Skills",
+  prompt:(m,cv,jd)=>`You are an expert recruiter and ATS-friendly résumé writer.
+
+Task: rewrite my experience so my résumé fits the job description below.
+
+Keywords missing from my résumé:
+${m.length?m.join(", "):"(none)"}
+
+Strict rules:
+1. Never invent any experience, skill, number, or certificate. Use only what is written in my résumé.
+2. Work a missing keyword in only if it describes something I actually did. For keywords my experience does not support, list them separately under "Real gaps" with a suggestion for closing each one.
+3. If you are unsure whether I have a skill, ask me before adding it.
+4. Start each bullet with a strong verb, keep every existing number, and point out where I could add real figures.
+5. Keep it ATS-safe: plain text, standard headings, no tables.
+
+Deliver: (a) the improved résumé, (b) a list of the keywords you included and where, (c) the "Real gaps" list.
+
+--- MY RESUME ---
+${cv}
+
+--- JOB DESCRIPTION ---
+${jd}`
+}};
+const t = k => T[lang][k];
+
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  $("langBtn").textContent = lang === "ar" ? "EN" : "عربي";
+  document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
+  document.querySelectorAll("[data-p]").forEach(e => e.placeholder = t(e.dataset.p));
+  document.title = t("title");
+  if (last) render(last, false);
+}
+
+/* ---------- Text engine ---------- */
+const norm = s => s.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
+const ALIAS = {nodejs:"node.js",node:"node.js",js:"javascript",reactjs:"react","react.js":"react",postgres:"postgresql",k8s:"kubernetes",ts:"typescript",vuejs:"vue","vue.js":"vue",golang:"go","github":"git"};
+function stem(w){
+  if (/[\u0600-\u06FF]/.test(w)) return w.replace(/^(وال|بال|لل|ال)/,"");
+  if (w.length > 4 && w.endsWith("s") && !w.endsWith("ss")) w = w.slice(0,-1);
+  return ALIAS[w] || w;
+}
+function prep(text){
+  const clean = norm(text).replace(/[^a-z0-9+#.\/\u0600-\u06FF]+/g," ").replace(/[.\/]+(?=\s|$)/g,"").replace(/(^|\s)[.\/]+/g,"$1");
+  return clean.split(/\s+/).filter(Boolean).map(stem);
+}
+const SKILLS = ("javascript,typescript,react,vue,angular,node.js,python,java,php,c#,c++,go,rust,swift,kotlin,sql,mysql,postgresql,mongodb,redis,graphql,rest,api,html,css,tailwind,sass,git,docker,kubernetes,aws,azure,gcp,linux,ci/cd,jenkins,terraform,agile,scrum,jira,figma,excel,power bi,tableau,sap,seo,machine learning,data analysis,data science,ux,ui,testing,jest,devops,microservice,wordpress,salesforce,crm,erp,project management,leadership,communication,teamwork,negotiation,budgeting,recruitment,payroll,accounting,marketing,sales,customer service,تحليل البيانات,ادارة المشاريع,القياده,التواصل,العمل الجماعي,التفاوض,المبيعات,التسويق,المحاسبه,خدمه العملاء,الموارد البشريه,التوظيف,اكسل,برمجه,قواعد البيانات,الذكاء الاصطناعي").split(",").map(p=>prep(p).join(" "));
+const STOP = new Set(("the,and,for,with,you,your,our,are,will,have,has,from,that,this,their,they,who,all,can,able,must,should,such,including,etc,work,working,experience,experienced,years,year,strong,good,great,knowledge,ability,skill,role,job,team,company,looking,required,preferred,plus,using,use,used,within,across,more,than,also,well,new,been,being,its,not,but,out,any,one,two,per,via,into,over,under,while,where,when,what,which,about,other,both,each,most,some,may,least,get,make,need,responsibilities,responsibility,requirements,requirement,qualifications,qualification,candidate,position,seeking,join,benefits,benefit,ideal,excellent,minimum,degree,related,field,equivalent,opportunity,environment,duties,business,help,build,high,level,part,time,full,في,من,على,الى,الي,عن,مع,او,ان,هذا,هذه,ذلك,التي,الذي,كما,كل,لدي,لديه,يجب,خبرة,سنوات,سنه,عمل,مهارات,مهاره,المتقدم,الوظيفه,المطلوب,شركه,فريق,قدره,معرفه,ذو,ذات,لدينا,نبحث,جيده,قوي,قويه,لديك,ايضا,بين,حتي,بعد,قبل,مثل,خلال,تكون,يكون").split(",").map(w=>stem(norm(w))));
+const hasPhrase = (hay, p) => (" "+hay+" ").includes(" "+p+" ");
+
+function analyze(cv, jd){
+  const cvT = prep(cv), jdT = prep(jd), cvJ = cvT.join(" "), jdJ = jdT.join(" "), cvSet = new Set(cvT);
+  const items = [], used = new Set();
+  SKILLS.forEach(p => { if (p && hasPhrase(jdJ,p)) { items.push({w:p, wt:2, hit:hasPhrase(cvJ,p)}); p.split(" ").forEach(x=>used.add(x)); } });
+  const freq = {};
+  jdT.forEach(w => { if (w.length>=3 && !/^\d+$/.test(w) && !STOP.has(w) && !used.has(w)) freq[w]=(freq[w]||0)+1; });
+  let kws = Object.entries(freq).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,25);
+  if (items.length + kws.length < 6) kws = Object.entries(freq).filter(([w])=>w.length>=5).sort((a,b)=>b[1]-a[1]).slice(0,18);
+  kws.forEach(([w]) => items.push({w, wt:1, hit:cvSet.has(w)}));
+  const total = items.reduce((s,i)=>s+i.wt,0), got = items.filter(i=>i.hit).reduce((s,i)=>s+i.wt,0);
+  const score = total ? Math.round(got/total*100) : 0;
+  return {score, missing: items.filter(i=>!i.hit).sort((a,b)=>b.wt-a.wt).map(i=>i.w), found: items.filter(i=>i.hit).map(i=>i.w), total: items.length, hits: items.filter(i=>i.hit).length, cv, jd};
+}
+
+function formatChecks(cv){
+  const out = [], words = (cv.match(/\S+/g)||[]).length;
+  const nums = (cv.match(/\d+([.,]\d+)?\s?(%|k\b|m\b|x\b|\+)?/gi)||[]).filter(n => !/^(19|20)\d{2}$/.test(n.trim()) && n.trim().length < 9);
+  const n = nums.length;
+  if (n === 0) out.push(["danger", t("al_metrics0")]); else if (n < 5) out.push(["warn", t("al_metrics1")(n)]); else out.push(["ok", t("al_metricsOk")(n)]);
+  if (!/%|٪|بالمئة|percent/i.test(cv)) out.push(["warn", t("al_pct")]);
+  if ((cv.match(/^\s*[-•*▪●–·]/gm)||[]).length < 4) out.push(["warn", t("al_bullets")]);
+  if (/responsible for|duties included|مسؤول عن|مسؤولة عن|مهامي/i.test(cv)) out.push(["warn", t("al_weak")]);
+  const secs = [[/experience|employment|work history|الخبر|خبرات|الخبرات/i,"sec_exp"],[/education|degree|university|التعليم|المؤهل|الجامعة|التعليمي/i,"sec_edu"],[/skills|competenc|المهارات|مهارات/i,"sec_skills"]].filter(([r])=>!r.test(cv)).map(([,k])=>t(k));
+  if (secs.length) out.push(["danger", t("al_sec")(secs.join(lang==="ar"?"، ":", "))]);
+  if (!/[\w.+-]+@[\w-]+\.[\w.]+/.test(cv)) out.push(["warn", t("al_email")]);
+  if (/\||\t{1}.*\t|[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(cv)) out.push(["warn", t("al_fmt")]);
+  if (words < 150) out.push(["warn", t("al_short")]); else if (words > 1000) out.push(["warn", t("al_long")]);
+  return out;
+}
+
+/* ---------- Rendering ---------- */
+const colorFor = s => s >= 80 ? "var(--good)" : s >= 50 ? "var(--mid)" : "var(--bad)";
+function badges(box, list, cls){
+  box.replaceChildren();
+  list.forEach(w => { const s = document.createElement("span"); s.className = "badge " + cls; s.textContent = w; box.appendChild(s); });
+}
+let raf;
+function render(r, animate){
+  $("results").classList.remove("hidden");
+  const col = colorFor(r.score), C = 339.29;
+  $("ringFg").style.stroke = col;
+  $("ringFg").style.strokeDashoffset = C * (1 - r.score/100);
+  cancelAnimationFrame(raf);
+  const num = $("scoreNum"); num.style.color = col;
+  if (animate){ const t0 = performance.now(); const step = now => { const p = Math.min((now-t0)/1100,1); num.textContent = Math.round(r.score*p)+"%"; if (p<1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); }
+  else num.textContent = r.score + "%";
+  $("verdict").textContent = t(r.score >= 80 ? "v_good" : r.score >= 50 ? "v_mid" : "v_bad");
+  $("verdict").style.color = col;
+  $("stats").textContent = t("stats")(r.hits, r.total);
+  if (r.missing.length) badges($("missingBox"), r.missing, "b-bad");
+  else { $("missingBox").textContent = t("none"); $("missingBox").style.color = "var(--good)"; }
+  if (r.missing.length) $("missingBox").style.color = "";
+  badges($("foundBox"), r.found, "b-good");
+  const ab = $("alertBox"); ab.replaceChildren();
+  formatChecks(r.cv).forEach(([lvl, msg]) => { const d = document.createElement("div"); d.className = "alert a-" + lvl; d.textContent = (lvl==="ok"?"✅ ":lvl==="warn"?"⚠️ ":"⛔ ") + msg; ab.appendChild(d); });
+  $("promptOut").classList.add("hidden"); $("copied").textContent = "";
+}
+
+/* ---------- Events ---------- */
+$("scanBtn").addEventListener("click", () => {
+  const cv = $("cv").value.trim(), jd = $("jd").value.trim();
+  $("err").textContent = "";
+  if (cv.length < 30 || jd.length < 30){ $("err").textContent = t("needBoth"); return; }
+  const btn = $("scanBtn"); btn.disabled = true; btn.textContent = t("scanning");
+  $("results").classList.remove("hidden"); $("ringWrap").classList.add("busy");
+  $("results").scrollIntoView({behavior:"smooth", block:"start"});
+  setTimeout(() => {
+    last = analyze(cv, jd);
+    $("ringWrap").classList.remove("busy");
+    btn.disabled = false; btn.textContent = t("scan");
+    render(last, true);
+  }, 900);
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  if (!last) return;
+  const text = T[lang].prompt(last.missing, last.cv, last.jd);
+  const out = $("promptOut"); out.value = text; out.classList.remove("hidden");
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    try { out.select(); ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+  }
+  $("copied").textContent = ok ? t("copiedOk") : t("copiedManual");
+  if (!ok) out.select();
+});
+
+$("clearBtn").addEventListener("click", () => { $("cv").value = ""; $("jd").value = ""; $("results").classList.add("hidden"); last = null; $("err").textContent = ""; });
+$("langBtn").addEventListener("click", () => { lang = lang === "ar" ? "en" : "ar"; applyLang(); });
+
+$("sampleBtn").addEventListener("click", () => {
+  $("cv").value = `Sara Benali
+sara.benali@example.com | Algiers
+
+Experience
+Frontend Developer, WebStudio (2021-2024)
+- Built responsive websites with HTML, CSS and JavaScript
+- Worked with React on client projects
+- Responsible for fixing bugs and helping the team
+- Reduced page load time by 35% on the main e-commerce site
+
+Education
+BSc Computer Science, University of Algiers (2020)
+
+Skills
+HTML, CSS, JavaScript, React, Git`;
+  $("jd").value = `Senior Frontend Developer
+We are looking for a frontend developer with strong experience in React, TypeScript and Tailwind. You will build performance-focused interfaces, write unit tests with Jest, and work with REST API and GraphQL services. Experience with CI/CD, Docker and Agile teams is required. Good communication and teamwork skills are important. Figma knowledge is a plus.`;
+});
+
+applyLang();
+</script>
+</body>
+</html>
