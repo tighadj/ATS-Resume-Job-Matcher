@@ -125,7 +125,7 @@ ar: {
   v_good:"توافق ممتاز، سيرتك جاهزة للتقديم", v_mid:"توافق متوسط، أضف الكلمات الناقصة", v_bad:"توافق ضعيف، السيرة تحتاج إعادة صياغة",
   stats:(a,b)=>`وُجد ${a} من أصل ${b} كلمة ومهارة مطلوبة`,
   missing:"الكلمات المفتاحية المفقودة (Missing Keywords)",
-  missingHint:"موجودة في إعلان الوظيفة ولا تظهر في سيرتك. أضف فقط ما تملكه فعلاً.",
+  missingHint:"موجودة في إعلان الوظيفة ولا تظهر في سيرتك. أضف فقط ما تملكه فعلاً. النجمة ★ تعني أن الكلمة من عنوان الوظيفة ووزنها أكبر.",
   none:"لا توجد كلمات مفقودة. ممتاز!", found:"الكلمات الموجودة في سيرتك", alerts:"صائد المشاكل (ATS Formatting Alerts)",
   magic:"✨ التحسين السحري", magicHint:"ينسخ برومبت جاهزاً للصقه في Claude: يعيد صياغة خبراتك ويدمج الكلمات الناقصة بدون اختلاق.",
   copy:"✨ انسخ برومبت التحسين لـ Claude", copiedOk:"تم النسخ. الصقه في Claude.", copiedManual:"حدد النص أدناه وانسخه يدوياً.",
@@ -174,7 +174,7 @@ en: {
   v_good:"Strong match, ready to apply", v_mid:"Average match, add the missing keywords", v_bad:"Weak match, the résumé needs a rewrite",
   stats:(a,b)=>`Found ${a} of ${b} required keywords and skills`,
   missing:"Missing Keywords",
-  missingHint:"They appear in the job post but not in your résumé. Add only what you truly have.",
+  missingHint:"They appear in the job post but not in your résumé. Add only what you truly have. A ★ marks a word from the job title, which weighs more.",
   none:"No missing keywords. Great!", found:"Keywords found in your résumé", alerts:"ATS Formatting Alerts",
   magic:"✨ Magic improve", magicHint:"Copies a ready prompt for Claude: it rewrites your experience and works in the missing keywords without inventing anything.",
   copy:"✨ Copy the improvement prompt for Claude", copiedOk:"Copied. Paste it into Claude.", copiedManual:"Select the text below and copy it manually.",
@@ -224,7 +224,7 @@ function applyLang(){
 }
 
 /* ---------- Text engine ---------- */
-const norm = s => s.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
+const norm = s => s.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه");
 const ALIAS = {nodejs:"node.js",node:"node.js",js:"javascript",reactjs:"react","react.js":"react",postgres:"postgresql",k8s:"kubernetes",ts:"typescript",vuejs:"vue","vue.js":"vue",golang:"go","github":"git"};
 function stem(w){
   if (/[\u0600-\u06FF]/.test(w)) return w.replace(/^(وال|بال|لل|ال)/,"");
@@ -235,22 +235,23 @@ function prep(text){
   const clean = norm(text).replace(/[^a-z0-9+#.\/\u0600-\u06FF]+/g," ").replace(/[.\/]+(?=\s|$)/g,"").replace(/(^|\s)[.\/]+/g,"$1");
   return clean.split(/\s+/).filter(Boolean).map(stem);
 }
-const SKILLS = ("javascript,typescript,react,vue,angular,node.js,python,java,php,c#,c++,go,rust,swift,kotlin,sql,mysql,postgresql,mongodb,redis,graphql,rest,api,html,css,tailwind,sass,git,docker,kubernetes,aws,azure,gcp,linux,ci/cd,jenkins,terraform,agile,scrum,jira,figma,excel,power bi,tableau,sap,seo,machine learning,data analysis,data science,ux,ui,testing,jest,devops,microservice,wordpress,salesforce,crm,erp,project management,leadership,communication,teamwork,negotiation,budgeting,recruitment,payroll,accounting,marketing,sales,customer service,تحليل البيانات,ادارة المشاريع,القياده,التواصل,العمل الجماعي,التفاوض,المبيعات,التسويق,المحاسبه,خدمه العملاء,الموارد البشريه,التوظيف,اكسل,برمجه,قواعد البيانات,الذكاء الاصطناعي").split(",").map(p=>prep(p).join(" "));
-const STOP = new Set(("the,and,for,with,you,your,our,are,will,have,has,from,that,this,their,they,who,all,can,able,must,should,such,including,etc,work,working,experience,experienced,years,year,strong,good,great,knowledge,ability,skill,role,job,team,company,looking,required,preferred,plus,using,use,used,within,across,more,than,also,well,new,been,being,its,not,but,out,any,one,two,per,via,into,over,under,while,where,when,what,which,about,other,both,each,most,some,may,least,get,make,need,responsibilities,responsibility,requirements,requirement,qualifications,qualification,candidate,position,seeking,join,benefits,benefit,ideal,excellent,minimum,degree,related,field,equivalent,opportunity,environment,duties,business,help,build,high,level,part,time,full,في,من,على,الى,الي,عن,مع,او,ان,هذا,هذه,ذلك,التي,الذي,كما,كل,لدي,لديه,يجب,خبرة,سنوات,سنه,عمل,مهارات,مهاره,المتقدم,الوظيفه,المطلوب,شركه,فريق,قدره,معرفه,ذو,ذات,لدينا,نبحث,جيده,قوي,قويه,لديك,ايضا,بين,حتي,بعد,قبل,مثل,خلال,تكون,يكون").split(",").map(w=>stem(norm(w))));
+const SKILLS = ("javascript,typescript,react,vue,angular,node.js,python,java,php,c#,c++,go,rust,swift,kotlin,sql,mysql,postgresql,mongodb,redis,graphql,rest,api,html,css,tailwind,sass,git,docker,kubernetes,aws,azure,gcp,linux,ci/cd,jenkins,terraform,agile,scrum,jira,figma,excel,power bi,tableau,sap,seo,machine learning,data analysis,data science,ux,ui,testing,jest,devops,microservice,wordpress,salesforce,crm,erp,project management,leadership,communication,teamwork,negotiation,budgeting,recruitment,payroll,accounting,marketing,sales,customer service,bookkeeping,financial reporting,financial analysis,financial statements,auditing,ifrs,gaap,accounts payable,accounts receivable,reconciliation,forecasting,quickbooks,taxation,cost accounting,onboarding,talent acquisition,performance management,employee relations,hris,labor law,training and development,compensation and benefits,interviewing,sourcing,social media,content marketing,email marketing,digital marketing,google analytics,google ads,ppc,branding,copywriting,campaign management,market research,hubspot,lead generation,cold calling,account management,kpi,supply chain,logistics,procurement,inventory,customer support,التقارير المالية,التحليل المالي,القوائم المالية,التدقيق,الميزانيات,كشوف الرواتب,الحسابات الدائنة,الحسابات المدينة,تسوية الحسابات,التكاليف,علاقات الموظفين,التدريب والتطوير,تقييم الأداء,قانون العمل,الاستقطاب,المقابلات,التعويضات والمزايا,وسائل التواصل الاجتماعي,التسويق الرقمي,تحسين محركات البحث,كتابة المحتوى,الحملات الإعلانية,بحوث السوق,العلامة التجارية,تحليلات جوجل,سلاسل الإمداد,المشتريات,المخزون,اللوجستيات,خدمة الزبائن,تحليل البيانات,ادارة المشاريع,القياده,التواصل,العمل الجماعي,التفاوض,المبيعات,التسويق,المحاسبه,خدمه العملاء,الموارد البشريه,التوظيف,اكسل,برمجه,قواعد البيانات,الذكاء الاصطناعي").split(",").map(p=>prep(p).join(" "));
+const STOP = new Set(("the,and,for,with,you,your,our,are,will,have,has,from,that,this,their,they,who,all,can,able,must,should,such,including,etc,work,working,experience,experienced,years,year,strong,good,great,knowledge,ability,skill,role,job,team,company,looking,required,preferred,plus,using,use,used,within,across,more,than,also,well,new,been,being,its,not,but,out,any,one,two,per,via,into,over,under,while,where,when,what,which,about,other,both,each,most,some,may,least,get,make,need,responsibilities,responsibility,requirements,requirement,qualifications,qualification,candidate,position,seeking,join,benefits,benefit,ideal,senior,junior,excellent,minimum,degree,related,field,equivalent,opportunity,environment,duties,business,help,build,high,level,part,time,full,في,من,على,الى,الي,عن,مع,او,ان,هذا,هذه,ذلك,التي,الذي,كما,كل,لدي,لديه,يجب,خبرة,سنوات,سنه,عمل,مهارات,مهاره,المتقدم,الوظيفه,المطلوب,شركه,فريق,قدره,معرفه,ذو,ذات,لدينا,نبحث,جيده,قوي,قويه,لديك,ايضا,بين,حتي,بعد,قبل,مثل,خلال,تكون,يكون").split(",").map(w=>stem(norm(w))));
 const hasPhrase = (hay, p) => (" "+hay+" ").includes(" "+p+" ");
 
 function analyze(cv, jd){
   const cvT = prep(cv), jdT = prep(jd), cvJ = cvT.join(" "), jdJ = jdT.join(" "), cvSet = new Set(cvT);
   const items = [], used = new Set();
-  SKILLS.forEach(p => { if (p && hasPhrase(jdJ,p)) { items.push({w:p, wt:2, hit:hasPhrase(cvJ,p)}); p.split(" ").forEach(x=>used.add(x)); } });
+  const tl = jd.split(/\n/).find(l => l.trim()) || "", titleSet = new Set(prep(tl.slice(0,100)));
+  SKILLS.forEach(p => { if (p && hasPhrase(jdJ,p)) { items.push({w:p, wt:p.split(" ").some(x=>titleSet.has(x))?4:2, hit:hasPhrase(cvJ,p)}); p.split(" ").forEach(x=>used.add(x)); } });
   const freq = {};
   jdT.forEach(w => { if (w.length>=3 && !/^\d+$/.test(w) && !STOP.has(w) && !used.has(w)) freq[w]=(freq[w]||0)+1; });
-  let kws = Object.entries(freq).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,25);
+  let kws = Object.entries(freq).filter(([w,n])=>n>=2||titleSet.has(w)).sort((a,b)=>b[1]-a[1]).slice(0,25);
   if (items.length + kws.length < 6) kws = Object.entries(freq).filter(([w])=>w.length>=5).sort((a,b)=>b[1]-a[1]).slice(0,18);
-  kws.forEach(([w]) => items.push({w, wt:1, hit:cvSet.has(w)}));
+  kws.forEach(([w]) => items.push({w, wt:titleSet.has(w)?3:1, hit:cvSet.has(w)}));
   const total = items.reduce((s,i)=>s+i.wt,0), got = items.filter(i=>i.hit).reduce((s,i)=>s+i.wt,0);
   const score = total ? Math.round(got/total*100) : 0;
-  return {score, missing: items.filter(i=>!i.hit).sort((a,b)=>b.wt-a.wt).map(i=>i.w), found: items.filter(i=>i.hit).map(i=>i.w), total: items.length, hits: items.filter(i=>i.hit).length, cv, jd};
+  return {score, missing: items.filter(i=>!i.hit).sort((a,b)=>b.wt-a.wt).map(i=>i.w), found: items.filter(i=>i.hit).map(i=>i.w), titleW: items.filter(i=>!i.hit&&i.wt>=3).map(i=>i.w), total: items.length, hits: items.filter(i=>i.hit).length, cv, jd};
 }
 
 function formatChecks(cv){
@@ -288,7 +289,7 @@ function render(r, animate){
   $("verdict").textContent = t(r.score >= 80 ? "v_good" : r.score >= 50 ? "v_mid" : "v_bad");
   $("verdict").style.color = col;
   $("stats").textContent = t("stats")(r.hits, r.total);
-  if (r.missing.length) badges($("missingBox"), r.missing, "b-bad");
+  if (r.missing.length) badges($("missingBox"), r.missing.map(w => r.titleW.includes(w) ? "★ " + w : w), "b-bad");
   else { $("missingBox").textContent = t("none"); $("missingBox").style.color = "var(--good)"; }
   if (r.missing.length) $("missingBox").style.color = "";
   badges($("foundBox"), r.found, "b-good");
